@@ -94,7 +94,6 @@ public class FrontController extends HttpServlet {
                 return;
 
             } catch (Exception e) {
-                System.out.println(e.getMessage());
                 System.out.println(e.getMessage() + " : " + e.getStackTrace());
             }
         }
