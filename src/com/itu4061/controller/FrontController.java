@@ -14,6 +14,7 @@ import com.itu4061.annotation.Auth;
 import com.itu4061.annotation.ViewFile;
 import com.itu4061.annotation.Controlleur;
 import com.itu4061.annotation.GetUrl;
+import com.itu4061.annotation.ObjectParam;
 import com.itu4061.annotation.Param;
 import com.itu4061.annotation.PostUrl;
 import com.itu4061.exception.InnerRequestException;
@@ -107,20 +108,16 @@ public class FrontController extends HttpServlet {
 
             Method method = methodMapping.getMethod();
 
-
-
-
-            if(method.isAnnotationPresent(Auth.class)){
+            if (method.isAnnotationPresent(Auth.class)) {
                 Auth auth = method.getAnnotation(Auth.class);
                 String[] authValues = auth.value();
                 String key = auth.key();
 
                 SessionMapping session = getBeanSession(request.getSession());
-                boolean isAuthenticated = false ;
-                if (authValues.length ==0) {
+                boolean isAuthenticated = false;
+                if (authValues.length == 0) {
                     isAuthenticated = true;
-                }
-                else{
+                } else {
                     String sessionValue = (String) session.getParametter(key);
                     for (String authValue : authValues) {
                         if (sessionValue != null && sessionValue.toUpperCase().equals(authValue.toUpperCase())) {
@@ -138,7 +135,6 @@ public class FrontController extends HttpServlet {
                     return;
                 }
             }
-
 
             Parameter[] params = method.getParameters();
 
@@ -219,32 +215,84 @@ public class FrontController extends HttpServlet {
         for (int i = 0; i < params.length; i++) {
             Parameter parameter = params[i];
             Param param = parameter.getAnnotation(Param.class);
-            if (param == null) {
-                if (parameter.getType() == SessionMapping.class) {
-                    SessionMapping p = getBeanSession(request.getSession());
+            ObjectParam objectParam = parameter.getAnnotation(ObjectParam.class);
+            // if (param == null ) {
+            // if (parameter.getType() == SessionMapping.class) {
+            // SessionMapping p = getBeanSession(request.getSession());
 
-                    args[i] = p;
-                    System.out.println(args[i].getClass());
-                    continue;
-                } else {
-                    throw new InnerRequestException("Le parametre " + parameter.getName()
-                            + " doit etre annote avec @Param");
-                }
-            } else {
+            // args[i] = p;
+            // System.out.println(args[i].getClass());
+            // continue;
+            // } else {
+            // throw new InnerRequestException("Le parametre " + parameter.getName()
+            // + " doit etre annote avec @Param");
+            // }
+            // }
+
+            // else {
+            // String value = request.getParameter(param.value());
+            // if (value == null) {
+            // throw new InnerRequestException("Parametre de requete manquant : " +
+            // param.value());
+            // }
+
+            // args[i] = castRequestParameter(value, parameter.getType(), param.value());
+            // }
+
+            if (param != null && objectParam == null) {
                 String value = request.getParameter(param.value());
                 if (value == null) {
                     throw new InnerRequestException("Parametre de requete manquant : " + param.value());
                 }
+                try {
+                    args[i] = castRequestParameter(value, parameter.getType());
 
-                args[i] = castRequestParameter(value, parameter.getType(), param.value());
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("Valeur invalide pour le parametre " + param.value(), e);
+                }
+                catch (InnerRequestException e){
+                  throw  new InnerRequestException("erreur sur leject  cast du : " + param.value() , e );
+                }
+
+            } else if (param == null && objectParam != null) {
+                Class<?> paramClass = parameter.getType();
+                Object p = null;
+                HashMap<String , Object> listValue = new HashMap<String ,Object >() ;
+                request.get
+                try {
+                    p = paramClass.getDeclaredConstructor().newInstance();
+
+                } catch (Exception e) {
+                    System.out.println(e.getMessage());
+                }
+
+
+                
+
+            } else if (parameter.getType() == SessionMapping.class) {
+                SessionMapping p = getBeanSession(request.getSession());
+                    HashMap<String, Object> listValue = new HashMap<>();
+                args[i] = p;
+                System.out.println(args[i].getClass());
+                continue;
             }
 
+            else {
+                throw new InnerRequestException("Le parametre " + parameter.getName()
+                        + " doit etre annote avec @Param");
+            }
         }
 
         return args;
+
     }
 
-    private Object castRequestParameter(String value, Class<?> targetType, String parameterName)
+    private void createObjectParamter(HttpServletRequest request, Object paramater) {
+
+
+    }
+
+    private Object castRequestParameter(String value, Class<?> targetType)
             throws InnerRequestException {
         try {
             if (targetType == String.class) {
@@ -286,12 +334,10 @@ public class FrontController extends HttpServlet {
                 return enumValue;
             }
         } catch (IllegalArgumentException e) {
-            throw new InnerRequestException("Valeur invalide pour le parametre " + parameterName
-                    + " (type attendu : " + targetType.getSimpleName() + ")", e);
+            throw new IllegalArgumentException (" (type attendu : " + targetType.getSimpleName() + ")");
         }
 
-        throw new InnerRequestException("Type de parametre non supporte pour " + parameterName
-                + " : " + targetType.getName());
+        throw new InnerRequestException("Type de parametre non supporte \n " + " Targe type : " + targetType.getName());
     }
 
     private String getRequestURI(HttpServletRequest request) {
