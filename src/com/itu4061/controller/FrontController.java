@@ -33,6 +33,7 @@ import jakarta.servlet.http.HttpSession;
 import java.net.URL;
 
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 
@@ -258,6 +259,7 @@ public class FrontController extends HttpServlet {
                 Class<?> paramClass = parameter.getType();
                 Object p = null;
                 HashMap<String , Object> listValue = new HashMap<String ,Object >() ;
+                //TODO 
                 request.get
                 try {
                     p = paramClass.getDeclaredConstructor().newInstance();
@@ -287,13 +289,44 @@ public class FrontController extends HttpServlet {
 
     }
 
-    private void createObjectParamter(HttpServletRequest request, Object paramater) {
-
-
+    private void createObjectParamter(HttpServletRequest request, Object parameter, String suffix) {
+        Field[] fields = parameter.getClass().getFields();
+        for (Field f : fields) {
+            String parameterValue = null ;
+            if (request.getParameter(suffix+"."+f.getName().toLowerCase() ) == null) {
+                continue ;
+            }
+            parameterValue = request.getParameter(suffix+"."+f.getName().toLowerCase() ) ;
+            f.setAccessible(true);
+            if (f.canAccess(parameter)) {
+                if (FrameworkUtils.likePrimitive(f.getType())) {
+                    try {
+                        f.set(parameter , castRequestParameter(parameterValue, f.getType()));
+                        
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+                }
+                else{
+                    Object value = null ;
+                    try {
+                        value = f.getType().getDeclaredConstructor().newInstance() ;
+                        f.set(parameter , value) ;
+                        createObjectParamter(request, value, suffix+"."+f.getName().toLowerCase());
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+                    
+                }
+            }
+            else
+            {
+                continue ;
+            }
+        }
     }
 
-    private Object castRequestParameter(String value, Class<?> targetType)
-            throws InnerRequestException {
+    private Object castRequestParameter(String value, Class<?> targetType) throws InnerRequestException {
         try {
             if (targetType == String.class) {
                 return value;
@@ -334,7 +367,7 @@ public class FrontController extends HttpServlet {
                 return enumValue;
             }
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException (" (type attendu : " + targetType.getSimpleName() + ")");
+            throw new IllegalArgumentException(" (type attendu : " + targetType.getSimpleName() + ")");
         }
 
         throw new InnerRequestException("Type de parametre non supporte \n " + " Targe type : " + targetType.getName());
