@@ -17,6 +17,7 @@ import com.itu4061.annotation.GetUrl;
 import com.itu4061.annotation.ObjectParam;
 import com.itu4061.annotation.Param;
 import com.itu4061.annotation.PostUrl;
+import com.itu4061.exception.FrameworkException4061;
 import com.itu4061.exception.InnerRequestException;
 import com.itu4061.map.MethodMapping;
 import com.itu4061.map.SessionMapping;
@@ -153,7 +154,7 @@ public class FrontController extends HttpServlet {
             Object[] args;
             try {
                 args = getRequestParameters(request, params);
-            } catch (InnerRequestException e) {
+            } catch (Exception e) {
                 try {
                     response.sendError(HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
                 } catch (java.io.IOException responseException) {
@@ -210,35 +211,17 @@ public class FrontController extends HttpServlet {
     }
 
     private Object[] getRequestParameters(HttpServletRequest request, Parameter[] params)
-            throws InnerRequestException {
+            throws InnerRequestException , FrameworkException4061{
         Object[] args = new Object[params.length];
 
         for (int i = 0; i < params.length; i++) {
             Parameter parameter = params[i];
+            if (parameter.isAnnotationPresent(Param.class) && parameter.isAnnotationPresent(ObjectParam.class)) {
+                System.out.println("annonte 2 fois= : " + parameter.getName()+ " ......\n\n\n\n\n\n\n\n ");
+                continue;
+            }
             Param param = parameter.getAnnotation(Param.class);
             ObjectParam objectParam = parameter.getAnnotation(ObjectParam.class);
-            // if (param == null ) {
-            // if (parameter.getType() == SessionMapping.class) {
-            // SessionMapping p = getBeanSession(request.getSession());
-
-            // args[i] = p;
-            // System.out.println(args[i].getClass());
-            // continue;
-            // } else {
-            // throw new InnerRequestException("Le parametre " + parameter.getName()
-            // + " doit etre annote avec @Param");
-            // }
-            // }
-
-            // else {
-            // String value = request.getParameter(param.value());
-            // if (value == null) {
-            // throw new InnerRequestException("Parametre de requete manquant : " +
-            // param.value());
-            // }
-
-            // args[i] = castRequestParameter(value, parameter.getType(), param.value());
-            // }
 
             if (param != null && objectParam == null) {
                 String value = request.getParameter(param.value());
@@ -250,30 +233,25 @@ public class FrontController extends HttpServlet {
 
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("Valeur invalide pour le parametre " + param.value(), e);
-                }
-                catch (InnerRequestException e){
-                  throw  new InnerRequestException("erreur sur leject  cast du : " + param.value() , e );
+                } catch (InnerRequestException e) {
+                    throw new InnerRequestException("erreur sur leject  cast du : " + param.value(), e);
                 }
 
             } else if (param == null && objectParam != null) {
                 Class<?> paramClass = parameter.getType();
                 Object p = null;
-                HashMap<String , Object> listValue = new HashMap<String ,Object >() ;
-                //TODO 
-                request.get
+
                 try {
                     p = paramClass.getDeclaredConstructor().newInstance();
+                    bindObjectParamter(request, p, objectParam.prefix());
+                    args[i] = p;
 
                 } catch (Exception e) {
                     System.out.println(e.getMessage());
                 }
 
-
-                
-
             } else if (parameter.getType() == SessionMapping.class) {
                 SessionMapping p = getBeanSession(request.getSession());
-                    HashMap<String, Object> listValue = new HashMap<>();
                 args[i] = p;
                 System.out.println(args[i].getClass());
                 continue;
@@ -289,40 +267,47 @@ public class FrontController extends HttpServlet {
 
     }
 
-    private void createObjectParamter(HttpServletRequest request, Object parameter, String suffix) {
-        Field[] fields = parameter.getClass().getFields();
+    private void bindObjectParamter(HttpServletRequest request, Object parameter, String suffix) {
+        if (FrameworkUtils.containsValueFor(request, suffix).length == 0) {
+            return;
+        }
+
+        Field[] fields = parameter.getClass().getDeclaredFields();
         for (Field f : fields) {
-            String parameterValue = null ;
-            if (request.getParameter(suffix+"."+f.getName().toLowerCase() ) == null) {
-                continue ;
-            }
-            parameterValue = request.getParameter(suffix+"."+f.getName().toLowerCase() ) ;
+            String parameterValue = null;
+            String childsuffix = f.getName().toLowerCase();
+            parameterValue = request.getParameter(suffix + "." + childsuffix);
             f.setAccessible(true);
-            if (f.canAccess(parameter)) {
-                if (FrameworkUtils.likePrimitive(f.getType())) {
-                    try {
-                        f.set(parameter , castRequestParameter(parameterValue, f.getType()));
-                        
-                    } catch (Exception e) {
-                        System.out.println(e.getMessage());
-                    }
+
+            if (FrameworkUtils.likePrimitive(f.getType())) {
+                if (request.getParameter(suffix + "." + childsuffix) == null) {
+                    continue;
                 }
-                else{
-                    Object value = null ;
-                    try {
-                        value = f.getType().getDeclaredConstructor().newInstance() ;
-                        f.set(parameter , value) ;
-                        createObjectParamter(request, value, suffix+"."+f.getName().toLowerCase());
-                    } catch (Exception e) {
-                        System.out.println(e.getMessage());
-                    }
-                    
+                try {
+                    f.set(parameter, castRequestParameter(parameterValue, f.getType()));
+
+                } catch (Exception e) {
+                    System.out.println(e.getMessage());
                 }
+            } else {
+                Object value = null;
+                if (FrameworkUtils.containsValueFor(request, suffix + "." + childsuffix).length == 0) {
+                    continue;
+                }
+
+                try {
+                    value = f.get(parameter);
+                    if (value == null) {
+                        value = f.getType().getDeclaredConstructor().newInstance();
+                        f.set(parameter, value);
+                    }
+                    bindObjectParamter(request, value, suffix + "." + childsuffix);
+                } catch (Exception e) {
+                    System.out.println(e.getMessage());
+                }
+
             }
-            else
-            {
-                continue ;
-            }
+
         }
     }
 
