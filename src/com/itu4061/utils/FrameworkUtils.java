@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+import com.itu4061.throwable.exception.InnerRequestException;
+
 import jakarta.servlet.http.HttpServletRequest;
 
 public class FrameworkUtils {
@@ -50,4 +52,52 @@ public class FrameworkUtils {
         return res.toArray(new String[0]) ;
 
     }
+
+    public  static  Object castRequestParameter(String value, Class<?> targetType) throws InnerRequestException {
+        try {
+            if (targetType == String.class) {
+                return value;
+            }
+            if (targetType == int.class || targetType == Integer.class) {
+                return Integer.valueOf(value);
+            }
+            if (targetType == long.class || targetType == Long.class) {
+                return Long.valueOf(value);
+            }
+            if (targetType == double.class || targetType == Double.class) {
+                return Double.valueOf(value);
+            }
+            if (targetType == float.class || targetType == Float.class) {
+                return Float.valueOf(value);
+            }
+            if (targetType == short.class || targetType == Short.class) {
+                return Short.valueOf(value);
+            }
+            if (targetType == byte.class || targetType == Byte.class) {
+                return Byte.valueOf(value);
+            }
+            if (targetType == boolean.class || targetType == Boolean.class) {
+                if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
+                    throw new IllegalArgumentException("valeur booleenne invalide");
+                }
+                return Boolean.valueOf(value);
+            }
+            if (targetType == char.class || targetType == Character.class) {
+                if (value.length() != 1) {
+                    throw new IllegalArgumentException("un caractere est attendu");
+                }
+                return value.charAt(0);
+            }
+            if (targetType.isEnum()) {
+                @SuppressWarnings({ "rawtypes", "unchecked" })
+                Object enumValue = Enum.valueOf((Class<? extends Enum>) targetType, value);
+                return enumValue;
+            }
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(" (type attendu : " + targetType.getSimpleName() + ")");
+        }
+
+        throw new InnerRequestException("Type de parametre non supporte \n " + " Targe type : " + targetType.getName());
+    }
+
 }

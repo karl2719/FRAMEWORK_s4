@@ -17,15 +17,16 @@ import com.itu4061.annotation.GetUrl;
 import com.itu4061.annotation.ObjectParam;
 import com.itu4061.annotation.Param;
 import com.itu4061.annotation.PostUrl;
-import com.itu4061.exception.FrameworkException4061;
-import com.itu4061.exception.InnerRequestException;
 import com.itu4061.map.MethodMapping;
 import com.itu4061.map.SessionMapping;
+import com.itu4061.throwable.exception.FrameworkException4061;
+import com.itu4061.throwable.exception.InnerRequestException;
 import com.itu4061.utils.FrameworkUtils;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,12 +39,13 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 
+//@WebServlet(urlPatterns = "/*", loadOnStartup = Integer.MAX_VALUE)
 public class FrontController extends HttpServlet {
     public ArrayList<Class<?>> classeAnnoted = new ArrayList<Class<?>>();
     public ArrayList<String> allWebappClassName;
 
-    public Map<String, MethodMapping<GetUrl>> urlGetMapping;
-    public Map<String, MethodMapping<PostUrl>> urlPostMapping;
+    public HashMap<String, MethodMapping<GetUrl>> urlGetMapping;
+    public HashMap<String, MethodMapping<PostUrl>> urlPostMapping;
     public ArrayList<String> jspFileList;
 
     @Override
@@ -53,9 +55,9 @@ public class FrontController extends HttpServlet {
         ClassLoader classLoader = getClassLoader();
         Package[] packages = classLoader.getDefinedPackages();
 
-        allWebappClassName = getAllWebappClasses();
-        urlGetMapping = urlGetControllerMapping();
-        urlPostMapping = urlPostControllerMapping();
+        allWebappClassName = ();
+        urlGetMapping = (HashMap<String, MethodMapping<GetUrl>>) getServletContext().getAttribute("getMappingUrl") ;
+        urlPostMapping = (HashMap<String, MethodMapping<PostUrl>>) getServletContext().getAttribute("postMappingUrl");
         jspFileList = new ArrayList<>();
         FrameworkUtils.scanForViewJsp(new File(getServletContext().getRealPath("")),
                 getServletContext().getRealPath(""), jspFileList);
@@ -229,7 +231,7 @@ public class FrontController extends HttpServlet {
                     throw new InnerRequestException("Parametre de requete manquant : " + param.value());
                 }
                 try {
-                    args[i] = castRequestParameter(value, parameter.getType());
+                    args[i] = FrameworkUtils.castRequestParameter(value, parameter.getType());
 
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("Valeur invalide pour le parametre " + param.value(), e);
@@ -284,7 +286,7 @@ public class FrontController extends HttpServlet {
                     continue;
                 }
                 try {
-                    f.set(parameter, castRequestParameter(parameterValue, f.getType()));
+                    f.set(parameter, FrameworkUtils.castRequestParameter(parameterValue, f.getType()));
 
                 } catch (Exception e) {
                     System.out.println(e.getMessage());
@@ -311,53 +313,7 @@ public class FrontController extends HttpServlet {
         }
     }
 
-    private Object castRequestParameter(String value, Class<?> targetType) throws InnerRequestException {
-        try {
-            if (targetType == String.class) {
-                return value;
-            }
-            if (targetType == int.class || targetType == Integer.class) {
-                return Integer.valueOf(value);
-            }
-            if (targetType == long.class || targetType == Long.class) {
-                return Long.valueOf(value);
-            }
-            if (targetType == double.class || targetType == Double.class) {
-                return Double.valueOf(value);
-            }
-            if (targetType == float.class || targetType == Float.class) {
-                return Float.valueOf(value);
-            }
-            if (targetType == short.class || targetType == Short.class) {
-                return Short.valueOf(value);
-            }
-            if (targetType == byte.class || targetType == Byte.class) {
-                return Byte.valueOf(value);
-            }
-            if (targetType == boolean.class || targetType == Boolean.class) {
-                if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
-                    throw new IllegalArgumentException("valeur booleenne invalide");
-                }
-                return Boolean.valueOf(value);
-            }
-            if (targetType == char.class || targetType == Character.class) {
-                if (value.length() != 1) {
-                    throw new IllegalArgumentException("un caractere est attendu");
-                }
-                return value.charAt(0);
-            }
-            if (targetType.isEnum()) {
-                @SuppressWarnings({ "rawtypes", "unchecked" })
-                Object enumValue = Enum.valueOf((Class<? extends Enum>) targetType, value);
-                return enumValue;
-            }
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(" (type attendu : " + targetType.getSimpleName() + ")");
-        }
-
-        throw new InnerRequestException("Type de parametre non supporte \n " + " Targe type : " + targetType.getName());
-    }
-
+    
     private String getRequestURI(HttpServletRequest request) {
         return request.getRequestURI().replace(request.getContextPath() + "/", "");
     }
@@ -394,115 +350,13 @@ public class FrontController extends HttpServlet {
 
     }
 
-    public ArrayList<String> getAllWebappClasses() {
+    
 
-        ClassLoader loader = getClassLoader();
-        String path = loader.getResource("").getPath();
-        ArrayList<String> result = new ArrayList<>();
-        scanForClasses(new File(loader.getResource("").getFile()), path, result);
 
-        return result;
-    }
 
-    private void scanForClasses(File dir, String root, ArrayList<String> result) {
 
-        for (File file : dir.listFiles()) {
+  
 
-            if (file.isDirectory()) {
-                scanForClasses(file, root, result);
-            } else if (file.getName().endsWith(".class")) {
-                String classname = file.getAbsolutePath()
-                        .replace(root, "")
-                        .replace(File.separator, ".")
-                        .replace(".class", "");
-                result.add(classname);
-            }
-        }
-    }
-
-    private ArrayList<Class<?>> getAnnotatedClassesBy(Class<? extends Annotation> annotation) {
-        ArrayList<Class<?>> rez = new ArrayList<Class<?>>();
-        ArrayList<String> webappClasses = getAllWebappClasses();
-
-        for (String name : webappClasses) {
-            Class<?> cls = null;
-
-            try {
-                cls = Class.forName(name, false, getClassLoader());
-            } catch (Exception e) {
-                System.out.println(e.getMessage() + " : ClassNotFound => ");
-                continue;
-            }
-
-            if (cls != null) {
-                Annotation ann = null;
-                try {
-                    ann = cls.getAnnotation(annotation);
-                } catch (Exception e) {
-                }
-
-                if (ann != null) {
-                    rez.add(cls);
-                } else {
-                    System.out.println(
-                            "</br>" + cls.getName() + "is not annotated by :" + annotation.getName() + "</br>");
-                }
-
-            } else {
-
-            }
-        }
-        return rez;
-    }
-
-    private Map<String, MethodMapping<GetUrl>> urlGetControllerMapping() {
-        Map<String, MethodMapping<GetUrl>> rez = new HashMap<>();
-        ArrayList<Class<?>> controllers = getAnnotatedClassesBy(Controlleur.class);
-
-        for (Class<?> cont : controllers) {
-            Controlleur src = cont.getAnnotation(Controlleur.class);
-
-            for (Method m : cont.getMethods()) {
-                if (m.isAnnotationPresent(GetUrl.class)) {
-
-                    GetUrl getUrl = m.getAnnotation(GetUrl.class);
-                    String key = src.mapping() + getUrl.url();
-                    try {
-                        MethodMapping methodMapping = new MethodMapping<Annotation>(m, cont, getUrl);
-                        rez.put(key, methodMapping);
-                    } catch (Exception e) {
-                        System.out.println(e.getMessage());
-                    }
-                }
-            }
-        }
-        return rez;
-    }
-
-    private Map<String, MethodMapping<PostUrl>> urlPostControllerMapping() {
-        Map<String, MethodMapping<PostUrl>> rez = new HashMap<>();
-        ArrayList<Class<?>> controllers = getAnnotatedClassesBy(Controlleur.class);
-
-        for (Class<?> cont : controllers) {
-            Controlleur src = cont.getAnnotation(Controlleur.class);
-
-            for (Method m : cont.getMethods()) {
-                if (m.isAnnotationPresent(PostUrl.class)) {
-
-                    PostUrl postUrl = m.getAnnotation(PostUrl.class);
-                    String key = src.mapping() + postUrl.url();
-                    try {
-                        MethodMapping methodMapping = new MethodMapping<Annotation>(m, cont, postUrl);
-                        rez.put(key, methodMapping);
-                    } catch (Exception e) {
-                        System.out.println(e.getMessage());
-
-                    }
-                }
-            }
-        }
-        return rez;
-    }
 
     private Object getBeanInstanceOf(Class<?> classe) {
         ServletContext context = this.getServletContext();

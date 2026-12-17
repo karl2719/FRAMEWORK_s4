@@ -1,4 +1,4 @@
-package com.itu4061.exception;
+package com.itu4061.throwable.exception;
 
 public class MappingMethodException extends FrameworkException4061{
 

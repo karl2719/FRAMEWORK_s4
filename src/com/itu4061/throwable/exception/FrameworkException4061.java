@@ -1,4 +1,4 @@
-package com.itu4061.exception;
+package com.itu4061.throwable.exception;
 
 public class FrameworkException4061 extends Exception{
 
