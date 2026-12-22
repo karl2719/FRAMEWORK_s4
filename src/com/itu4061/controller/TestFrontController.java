@@ -15,9 +15,9 @@ import com.itu4061.annotation.Controlleur;
 import com.itu4061.annotation.GetUrl;
 import com.itu4061.annotation.Param;
 import com.itu4061.annotation.PostUrl;
-import com.itu4061.exception.InnerRequestException;
 import com.itu4061.map.MethodMapping;
 import com.itu4061.map.SessionMapping;
+import com.itu4061.throwable.exception.InnerRequestException;
 import com.itu4061.utils.FrameworkUtils;
 
 import jakarta.servlet.RequestDispatcher;

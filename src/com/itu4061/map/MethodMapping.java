@@ -1,11 +1,9 @@
 package com.itu4061.map;
 
-import java.lang.reflect.Method;
-
-import com.itu4061.exception.FrameworkException4061;
-import com.itu4061.exception.MappingMethodException;
-
+import com.itu4061.throwable.exception.FrameworkException4061;
+import com.itu4061.throwable.exception.MappingMethodException;
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
 
 public class MethodMapping < A extends Annotation > {
     private Method method ;
