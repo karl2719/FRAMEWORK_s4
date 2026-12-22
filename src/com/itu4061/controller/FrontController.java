@@ -1,6 +1,7 @@
 package com.itu4061.controller;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,6 +20,7 @@ import com.itu4061.annotation.Param;
 import com.itu4061.annotation.PostUrl;
 import com.itu4061.map.MethodMapping;
 import com.itu4061.map.SessionMapping;
+import com.itu4061.throwable.ThrowRedirect;
 import com.itu4061.throwable.exception.FrameworkException4061;
 import com.itu4061.throwable.exception.InnerRequestException;
 import com.itu4061.utils.FrameworkUtils;
@@ -34,12 +36,12 @@ import jakarta.servlet.http.HttpSession;
 
 import java.net.URL;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 
-//@WebServlet(urlPatterns = "/*", loadOnStartup = Integer.MAX_VALUE)
+@WebServlet(urlPatterns = "/*", loadOnStartup = Integer.MAX_VALUE)
 public class FrontController extends HttpServlet {
     public ArrayList<Class<?>> classeAnnoted = new ArrayList<Class<?>>();
     public ArrayList<String> allWebappClassName;
@@ -51,16 +53,16 @@ public class FrontController extends HttpServlet {
     @Override
     public void init() throws ServletException {
         super.init();
-
-        ClassLoader classLoader = getClassLoader();
-        Package[] packages = classLoader.getDefinedPackages();
-
-        allWebappClassName = ();
-        urlGetMapping = (HashMap<String, MethodMapping<GetUrl>>) getServletContext().getAttribute("getMappingUrl") ;
+        allWebappClassName = (ArrayList<String>) getServletContext().getAttribute("AllWebappClasses");
+        urlGetMapping = (HashMap<String, MethodMapping<GetUrl>>) getServletContext().getAttribute("getMappingUrl");
         urlPostMapping = (HashMap<String, MethodMapping<PostUrl>>) getServletContext().getAttribute("postMappingUrl");
-        jspFileList = new ArrayList<>();
-        FrameworkUtils.scanForViewJsp(new File(getServletContext().getRealPath("")),
-                getServletContext().getRealPath(""), jspFileList);
+        jspFileList = (ArrayList<String>) getServletContext().getAttribute("jspFiles");
+
+        // if (allWebappClassName == null || urlGetMapping == null || urlPostMapping ==
+        // null) {
+        // StringBuilder messageBuilder = new StringBuilder() ;
+        // messageBuilder.
+        // }
     }
 
     @Override
@@ -82,20 +84,14 @@ public class FrontController extends HttpServlet {
         System.out.println(getRequestURI(request));
 
         MethodMapping methodMapping = null;
-        try {
-            methodMapping = (MethodMapping) urlMap.get(getRequestURI(request));
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
-            System.out.println(e.getMessage());
-            return;
-        }
+
+        methodMapping = (MethodMapping) urlMap.get("/" + getRequestURI(request));
 
         if (methodMapping == null && jspFileList.contains("/" + getRequestURI(request)) == false) {
 
             try {
                 response.sendError(404, getRequestURI(request));
-                System.out.println(getRequestURI(request));
-                System.out.println(404);
+                System.out.println("/" + getRequestURI(request) + " : " + "Erreur 404");
                 return;
 
             } catch (Exception e) {
@@ -143,6 +139,7 @@ public class FrontController extends HttpServlet {
             Parameter[] params = method.getParameters();
 
             System.out.println(method.getName());
+
             for (int i = 0; i < params.length; i++) {
                 if (!params[i].isAnnotationPresent(Param.class)) {
 
@@ -174,8 +171,29 @@ public class FrontController extends HttpServlet {
                         return;
                     }
                     RequestDispatcher dispatcher = request.getRequestDispatcher(view);
-                    Object rez = method.invoke(o, args);
+                    Object rez;
+                    try {
+                        rez = method.invoke(o, args);
+                    } catch (InvocationTargetException e) {
+                        Throwable cause = e.getCause();
 
+                        if (cause instanceof ThrowRedirect redirect) {
+                            try {
+                                response.sendRedirect(redirect.getPath());
+                            } catch (IOException io) {
+                                System.out.println(" Erreur lors de la redirecgion : " + io.getMessage());
+                            }
+                        } else {
+                            System.out.println("Erreur lors de l'exécution de la méthode "
+                                    + method.getName() + " : "
+                                    + (cause != null ? cause.getMessage() : e.getMessage()));
+                        }
+                        return;
+                    } catch (IllegalAccessException e) {
+                        System.out.println("Erreur d'accès à la méthode " + method.getName()
+                                + " : " + e.getMessage());
+                        return;
+                    }
                     request.setAttribute("return", rez);
                     System.out.println(view);
                     dispatcher.forward(request, response);
@@ -187,39 +205,77 @@ public class FrontController extends HttpServlet {
             } else if (method.isAnnotationPresent(ApiRest.class)
                     || class1.getAnnotation(Controlleur.class).type().equals("REST")) {
                 try {
-                    Object rez = method.invoke(o, args);
+                    Object rez;
+                    try {
+                        rez = method.invoke(o, args);
+                    } catch (InvocationTargetException e) {
+                        Throwable cause = e.getCause();
+
+                        if (cause instanceof ThrowRedirect redirect) {
+                            try {
+                                response.sendRedirect(redirect.getPath());
+                            } catch (IOException io) {
+                                System.out.println(" Erreur lors de la redirecgion : " + io.getMessage());
+                            }
+                        } else {
+                            System.out.println("Erreur lors de l'exécution de la méthode "
+                                    + method.getName() + " : "
+                                    + (cause != null ? cause.getMessage() : e.getMessage()));
+                        }
+                        return;
+                    }
+
                     Gson gson = new Gson();
                     String json = gson.toJson(rez);
 
                     response.setContentType("application/json");
                     response.getWriter().println(json);
+                }
 
-                } catch (Exception e) {
-                    System.out.println(e.getMessage());
+                catch (IllegalAccessException e) {
+                    System.out.println("Erreur d'accès à la méthode " + method.getName()
+                            + " : " + e.getMessage());
+                } catch (IOException e) {
+                    System.out.println("Erreur lors de l'écriture de la réponse REST : "
+                            + e.getMessage());
                 }
             }
 
             else {
                 try {
                     method.invoke(o, args);
-                } catch (Exception e) {
-                    System.out.println(e.getMessage() + "eaast");
+                } catch (InvocationTargetException e) {
+                    Throwable cause = e.getCause();
+
+                    if (cause instanceof ThrowRedirect redirect) {
+                        try {
+                            response.sendRedirect(redirect.getPath());
+                        } catch (IOException io) {
+                            System.out.println(" Erreur lors de la redirecgion : " + io.getMessage());
+                        }
+                    } else {
+                        System.out.println("Erreur lors de l'exécution de la méthode "
+                                + method.getName() + " : "
+                                + (cause != null ? cause.getMessage() : e.getMessage()));
+                    }
+                    return;
+                } catch (IllegalAccessException accessEx) {
+                    System.out.println("Erreur d'accès à la méthode " + method.getName()
+                            + " : " + accessEx.getMessage());
                 }
             }
         }
-        // SessionMapping d = getBeanSession(request.getSession());
-        // System.out.println(d.id);
-        // System.out.println(d.getParametter("nom"));
+
     }
 
     private Object[] getRequestParameters(HttpServletRequest request, Parameter[] params)
-            throws InnerRequestException , FrameworkException4061{
+            throws InnerRequestException, FrameworkException4061 {
         Object[] args = new Object[params.length];
 
         for (int i = 0; i < params.length; i++) {
             Parameter parameter = params[i];
             if (parameter.isAnnotationPresent(Param.class) && parameter.isAnnotationPresent(ObjectParam.class)) {
-                System.out.println("annonte 2 fois= : " + parameter.getName()+ " ......\n\n\n\n\n\n\n\n ");
+                System.out.println("annonte 2 fois= : " + parameter.getName() + " ......\n\n\n\n\n\n\n\n ");
                 continue;
             }
             Param param = parameter.getAnnotation(Param.class);
@@ -313,50 +369,9 @@ public class FrontController extends HttpServlet {
         }
     }
 
-    
     private String getRequestURI(HttpServletRequest request) {
         return request.getRequestURI().replace(request.getContextPath() + "/", "");
     }
-
-    public ClassLoader getClassLoader() {
-        return Thread.currentThread().getContextClassLoader();
-    }
-
-    public ArrayList<Class<?>> getLoadedWebappClasses() throws Exception {
-        ClassLoader classLoader = getClassLoader();
-
-        Package[] packages = classLoader.getDefinedPackages();
-        ArrayList<Class<?>> webAppClasses = new ArrayList<Class<?>>();
-
-        for (Package pack : packages) {
-            if (!pack.getName().contains("com")) {
-                String relativePath = pack.getName().replace('.', '/');
-                URL packRessources = classLoader.getResource(relativePath);
-                File directoryPack = new File(packRessources.getFile());
-
-                for (File classLoaded : directoryPack.listFiles()) {
-                    String classname = pack.getName() + "." + classLoaded.getName().replace(".class", "");
-                    try {
-                        webAppClasses.add(Class.forName(classname));
-                    } catch (Exception e) {
-                        throw new Exception("Class not found : " + classname);
-                    }
-                }
-            } else {
-                continue;
-            }
-        }
-        return webAppClasses;
-
-    }
-
-    
-
-
-
-
-  
-
 
     private Object getBeanInstanceOf(Class<?> classe) {
         ServletContext context = this.getServletContext();

@@ -12,6 +12,7 @@ import com.itu4061.annotation.Controlleur;
 import com.itu4061.annotation.GetUrl;
 import com.itu4061.annotation.PostUrl;
 import com.itu4061.map.MethodMapping;
+import com.itu4061.utils.FrameworkUtils;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
@@ -31,32 +32,50 @@ public class FrameworkListner implements ServletContextListener {
         try {
             allWebappclasses = getAllWebappClasses();
             servletContext.setAttribute("AllWebappClasses", allWebappclasses);
+            System.err.println("------------------Classes trouves dans le projets -------------------- ");
+            for (String nomClasse : allWebappclasses) {
+                System.out.println(nomClasse);
+            }
+            System.err.println("------------------Classes trouves dans le projets -------------------- ");
         } catch (Exception e) {
             // TODO: handle exception
             System.out.println(e.getMessage());
             e.printStackTrace();
         }
 
-        System.out.println("chargement des Url");
-        
-        Map<String, MethodMapping<PostUrl>> urlPostMapping = new HashMap<String,MethodMapping<PostUrl>>();
+        System.out.println("------------------chargement des Url------------------");
+
+        Map<String, MethodMapping<PostUrl>> urlPostMapping = new HashMap<String, MethodMapping<PostUrl>>();
         try {
             System.out.println("POST : ....");
-            urlPostMapping = urlPostControllerMapping(allWebappclasses) ;
+            urlPostMapping = urlPostControllerMapping(allWebappclasses);
             servletContext.setAttribute("postMappingUrl", urlPostMapping);
         } catch (Exception e) {
             System.out.println(e.getMessage());
             e.printStackTrace();
         }
-        Map<String, MethodMapping<GetUrl>> urlGetMapping = new HashMap<String,MethodMapping<GetUrl>>() ;
+        Map<String, MethodMapping<GetUrl>> urlGetMapping = new HashMap<String, MethodMapping<GetUrl>>();
 
         try {
             System.out.println("GET : ....");
-            urlGetMapping = urlGetControllerMapping(allWebappclasses) ;
+            urlGetMapping = urlGetControllerMapping(allWebappclasses);
             servletContext.setAttribute("getMappingUrl", urlGetMapping);
         } catch (Exception e) {
             System.out.println(e.getMessage());
             e.printStackTrace();
+        }
+
+        System.out.println("----------------------- Recherche des fichier Jsp --------------------");
+
+        try {
+            ArrayList<String> jspfiles = getAllJSPFile(servletContext) ;
+            servletContext.setAttribute("jspFiles", jspfiles);
+            System.out.println("fichier trouvee : ....");
+            for (String jsp : jspfiles) {
+                System.out.println(jsp);
+            }
+        } catch (Exception e) {
+            // TODO: handle exception
         }
     }
 
@@ -169,6 +188,9 @@ public class FrameworkListner implements ServletContextListener {
                     try {
                         MethodMapping methodMapping = new MethodMapping<Annotation>(m, cont, postUrl);
                         rez.put(key, methodMapping);
+                        System.out.println("route dispo : " + key + " .... methode : "
+                                + methodMapping.getMethod().getName() + ":" + methodMapping.getSource().getName());
+
                     } catch (Exception e) {
                         System.out.println(e.getMessage());
 
@@ -194,6 +216,8 @@ public class FrameworkListner implements ServletContextListener {
                     try {
                         MethodMapping methodMapping = new MethodMapping<Annotation>(m, cont, getUrl);
                         rez.put(key, methodMapping);
+                        System.out.println("route dispo : " + key + " .... methode : "
+                                + methodMapping.getMethod().getName() + ":" + methodMapping.getSource().getName());
                     } catch (Exception e) {
                         System.out.println(e.getMessage());
                     }
@@ -202,4 +226,14 @@ public class FrameworkListner implements ServletContextListener {
         }
         return rez;
     }
+
+    private ArrayList<String> getAllJSPFile(ServletContext sc) {
+
+        ArrayList<String> resuList = new ArrayList<>();
+        FrameworkUtils.scanForViewJsp(new File(sc.getRealPath("")),
+                sc.getRealPath(""), resuList);
+        return resuList ;
+
+    }
+
 }
